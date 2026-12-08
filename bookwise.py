@@ -1,6 +1,6 @@
 #BOOK CLASS
 
-from fileinput import filename
+import re
 
 
 class Book:
@@ -37,22 +37,23 @@ class Book:
             return 0
         
     def _parse_genres(self, text):
-        """Convert CSV string like "[Finction', 'Drama']" to a Pyhton list."""
+        """Convert a string like "[Finction', 'Drama']" to a Pyhton list."""
         if not text or str(text).strip() == '':
             return []
-        #Remove brackets and quotes, then split by comma
-        text = str(text).strip().strip('[]"\'')
-        return [genre.strip().strip('"\'' ) for genre in text.split(',') if genre.strip()]
+        text = str(text).strip()
+        if text.startswith('['):
+            text = text[1:]
+        if text.endswith(']'):
+            text = text[:-1]
+        return [genre.strip().strip('"') for genre in text.split(',') if genre.strip()]
         
     def _extract_year(self, value):
-        """Extracts a 4-digit year from a string, returns 0 if not found."""
+        """Extracts a 4-digit year(1000-9999); returns 0 if not found."""
         try:
-            text = str(value).strip()
-            #Search for a 4-digit year
-            digits = ''.join(ch for ch in text if ch.isdigit())
-            if len(digits) >= 4:
-               year = int(digits[:4])
-               return year if 1000 <= year <= 9999 else 0
+            match = re.search(r'\b(\d{4})\b', str(value))
+            if match:
+                year = int(match.group(1))
+                return year if 1000 <= year <= 9999 else 0
             return 0
         except (ValueError, TypeError):
             return 0
@@ -100,8 +101,8 @@ class BookCollection:
                     )
                     self.books.append(book)
                     count += 1
-                print(f"Successfully loaded {count} books.")
-                return count
+            print(f"Successfully loaded {count} books.")
+            return count
         except FileNotFoundError:
             print(f"File '{filename}' not found.")
             return 0
@@ -117,10 +118,10 @@ class BookCollection:
         quote_char = None
         
         for char in line:
-            if char in('"', "'") and not in_quotes:
+            if char == '"' and not in_quotes:
                 in_quotes = True
-                quote_char = char
-            elif char == quote_char and in_quotes:
+                quote_char = '"'
+            elif char == '"' and in_quotes:
                 in_quotes = False
                 quote_char = None
             elif char == ',' and not in_quotes:
@@ -132,10 +133,13 @@ class BookCollection:
             result.append(current.strip())
         return result
     def get_books(self):
-        """Return the list of books."""
+        """Return the list of book objects."""
+        return self.books
+    def book_count(self):
+        """Return the number of books in the collection."""
         return len(self.books)
-    
-    
+
+
 class SearchEngine:
     """
     Fast book search and recommendation system.
@@ -148,10 +152,102 @@ class SearchEngine:
         #Create a sorted index based on page count for faster similarity searches.
         self.sorted_by_pages = []
         self.build_page_index()
+    
     def build_page_index(self):
         """Build a sorted index of books by page count."""
         self.sorted_by_pages = []
-        for idx, book in enumerate(self.booka):
+        for index, book in enumerate(self.booka):
             self.sorted_by_pages.append((book.pages, index))
+        
+        ##Sort by page number
+        self.sorted_by_pages.sort(key=lambda x: x[0])
+        print(f"Page index built with {len(self.sorted_by_pages)} entries.")
+        
+    def _binary_search_find_position(self, target_pages):
+        """Binary search to find the position of a book with the given page count."""
+        left = 0 
+        right = len(self.sorted_by_pages) - 1
+        while left <= right:
+            mid = (left + right) // 2
+            mid_pages = self.sorted_by_pages[mid][0]
+            if mid_pages == target_pages:
+                return mid #Found exact match
+            elif mid_pages < target_pages:
+                left = mid + 1
+            else:
+                right = mid - 1
+                
+        return left #Return the insertion point if not found
     
+    def find_similar_by_pages(self, book_id= None, target_pages=None, top_n=5):
+        """Find books with closet page counts using binary search"""
+        if book_id is not None:
+            #Find the book by ID
+            target_book = self._find_book_by_id(book_id)
+            if not target_book:
+                return []
+            target_pages = target_book.pages
+            
+        if target_pages is None:
+            return []
+        
+        center_position = self._binary_search_find_position(target_pages)
+        #Collect closest books around the center position
+        
+        results = []
+        left = center_position - 1
+        right = center_position
+        
+        while len(results) < top_n and (left >= 0 or right < len(self.sorted_by_pages)):
+            if left < 0:
+                pick_position = right
+                right += 1
+            elif right >= len(self.sorted_by_pages):
+                pick_position = left
+                left -= 1
+            else:
+                lefft_pages = self.sorted_by_pages[left][0]
+                right_pages = self.sorted_by_pages[right][0]
+                
+                left_diff = abs(lefft_pages - target_pages)
+                right_diff = abs(right_pages - target_pages)
+                
+                if left_diff <= right_diff:
+                    pick_position = left
+                    left -= 1
+                else:
+                    pick_position = right
+                    right += 1
+            book_index = self.sorted_by_pages[pick_position][1]
+            results.append(self.booka[book_index])
+        return results
+    def _find_book_by_id(self, book_id):
+        """Find a book in the collection by its ID."""
+        for book in self.booka:
+            if book.book_id == book_id:
+                return book
+        return None
     
+    def filter_books(self, min_rtaing=0.0, max_pages=99999,
+                     min_year=0, max_year=9999, genre=None,
+                     author=None, min_price=0.0, max_price=999.99):
+        results = []
+        scanned = 0
+        for book in self.booka:
+            scanned += 1
+            
+            if book.rating < min_rtaing:
+                continue
+            if book.pages > max_pages:
+                continue
+            if book.publish_year < min_year or book.publish_year > max_year:
+                continue
+            if genre and genre not in book.genres:
+                continue
+            if author and author.lower() not in book.author.lower():
+                continue
+            if book.price < min_price or book.price > max_price:
+                continue
+            results.append(book)
+        print(f"scanned {scanned} books, found {len(results)} matching criteria.")
+        return results, scanned
