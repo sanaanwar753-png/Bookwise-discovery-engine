@@ -1,8 +1,7 @@
-#BOOK CLASS
 
 import re
 
-
+#BOOK CLASS
 class Book:
    
     """
@@ -32,7 +31,8 @@ class Book:
         """Safely convert to integer return 0 if invalid."""
         try:
             clean = str(value).strip()
-            return int(clean) if clean.isdigit() else 0
+            clean = clean.strip('"').strip("'")  # Remove quotes if present
+            return int(clean)
         except (ValueError, TypeError):
             return 0
         
@@ -147,7 +147,7 @@ class SearchEngine:
     """
     def __init__(self, book_collection):
         self.book_collection = book_collection
-        self.booka = book_collection.books
+        self.books = book_collection.books
         
         #Create a sorted index based on page count for faster similarity searches.
         self.sorted_by_pages = []
@@ -156,7 +156,7 @@ class SearchEngine:
     def build_page_index(self):
         """Build a sorted index of books by page count."""
         self.sorted_by_pages = []
-        for index, book in enumerate(self.booka):
+        for index, book in enumerate(self.books):
             self.sorted_by_pages.append((book.pages, index))
         
         ##Sort by page number
@@ -206,10 +206,10 @@ class SearchEngine:
                 pick_position = left
                 left -= 1
             else:
-                lefft_pages = self.sorted_by_pages[left][0]
+                left_pages = self.sorted_by_pages[left][0]
                 right_pages = self.sorted_by_pages[right][0]
                 
-                left_diff = abs(lefft_pages - target_pages)
+                left_diff = abs(left_pages - target_pages)
                 right_diff = abs(right_pages - target_pages)
                 
                 if left_diff <= right_diff:
@@ -219,24 +219,24 @@ class SearchEngine:
                     pick_position = right
                     right += 1
             book_index = self.sorted_by_pages[pick_position][1]
-            results.append(self.booka[book_index])
+            results.append(self.books[book_index])
         return results
     def _find_book_by_id(self, book_id):
         """Find a book in the collection by its ID."""
-        for book in self.booka:
+        for book in self.books:
             if book.book_id == book_id:
                 return book
         return None
     
-    def filter_books(self, min_rtaing=0.0, max_pages=99999,
+    def filter_books(self, min_rating=0.0, max_pages=99999,
                      min_year=0, max_year=9999, genre=None,
                      author=None, min_price=0.0, max_price=999.99):
         results = []
         scanned = 0
-        for book in self.booka:
+        for book in self.books:
             scanned += 1
             
-            if book.rating < min_rtaing:
+            if book.rating < min_rating:
                 continue
             if book.pages > max_pages:
                 continue
@@ -251,3 +251,45 @@ class SearchEngine:
             results.append(book)
         print(f"scanned {scanned} books, found {len(results)} matching criteria.")
         return results, scanned
+    
+#Main Program runs everything
+
+def main():
+    print("=" * 40)
+    print("Welcome to BookWise!")
+    print("=" * 40)
+    
+    csv_filename = "books_1.Best_Books_Ever.csv"
+    library = BookCollection()
+    total = library.load_from_csv(csv_filename)
+    
+    if total == 0:
+        print("No books loaded. Exiting.")
+        print(f"csv filename: {csv_filename}")
+        return
+    print(f"Total books in library: {library.book_count()}")
+    
+    #Creating a search engine for the loaded books
+    search_engine = SearchEngine(library)
+    #Search by minimum rating
+    print("\n" + "=" * 40)
+    print("Books with rating >= 4.5 or higher:")
+    results, scanned = search_engine.filter_books(min_rating=4.5)
+    
+    for i, book in enumerate(results[:5]):
+        print(f"{i}. {book.title} - Rating:{book.rating}")
+        
+    #find similar books by page count
+    print("\n" + "=" * 40)
+    print("Books around 300 pages:") 
+    similar_books = search_engine.find_similar_by_pages(target_pages=300, top_n=5)
+    for i, book in enumerate(similar_books):
+        print(f"{i}. {book.title} - Pages:{book.pages}")
+        
+    print("\n program finished successfully.")
+    print("=" * 40)
+    
+if __name__ == "__main__":
+    main()
+    
+    
