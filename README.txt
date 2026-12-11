@@ -3,8 +3,7 @@ FdSc Software Development
 
 Project Description:
 BookWise is a Python book search and recommendation engine. This 
-program reads book data from CSV file, stores each book as an object, and provides two.
-main features:
+program reads book data from CSV file, stores each book as an object, and provides two main features:
 1. Multi-condition filtering (ratings, pages, year, genre, author, and price).
 2. Fast similarity search to find books with a similar number of pages using binary search.
 
