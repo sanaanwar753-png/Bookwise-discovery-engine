@@ -23,7 +23,8 @@ class Book:
     def _safe_float(self, value):
         """Safely convert to float return 0.0 if invalid."""
         try:
-            return float(value)
+            clean = str(value).strip()
+            return float(clean)
         except (ValueError, TypeError):
             return 0.0
         
@@ -48,12 +49,13 @@ class Book:
         return [genre.strip().strip('"') for genre in text.split(',') if genre.strip()]
         
     def _extract_year(self, value):
-        """Extracts a 4-digit year(1000-9999); returns 0 if not found."""
+        """Extracts a 4-digit year from dates like 09/14/2023."""
         try:
-            match = re.search(r'\b(\d{4})\b', str(value))
+            text = str(value).strip()
+            #Look for a 4-digit year first
+            match = re.search(r'\b(19\d{2}|20\d{2})\b', text)
             if match:
-                year = int(match.group(1))
-                return year if 1000 <= year <= 9999 else 0
+                return int(match.group(1))
             return 0
         except (ValueError, TypeError):
             return 0
@@ -63,6 +65,8 @@ class Book:
         return f"Book({self.book_id}, '{self.title}', '{self.author}', {self.rating}, {self.genres}, {self.pages}, {self.publish_year}, {self.price})"   
     
     
+#BOOK COLLECTION CLASS
+
 class BookCollection:
     """
     Stores a collection of Book objects.
@@ -88,16 +92,16 @@ class BookCollection:
             count = 0
             for line in lines[1:]:
                 parts = self._split_csv_line(line)
-                if len(parts) >= 8:
+                if len(parts) >= 25:
                     book = Book(
                         book_id=parts[0],
                         title=parts[1],
-                        author=parts[2],
-                        rating=parts[3],
-                        genres=parts[4],
-                        pages=parts[5],
-                        publish_year=parts[6],
-                        price=parts[7]
+                        author=parts[3],
+                        rating=parts[4],
+                        genres=parts[8],
+                        pages=parts[12],
+                        publish_year=parts[14],
+                        price=parts[24]
                     )
                     self.books.append(book)
                     count += 1
@@ -139,6 +143,8 @@ class BookCollection:
         """Return the number of books in the collection."""
         return len(self.books)
 
+
+#SEARCH ENGINE CLASS
 
 class SearchEngine:
     """
@@ -252,7 +258,29 @@ class SearchEngine:
         print(f"scanned {scanned} books, found {len(results)} matching criteria.")
         return results, scanned
     
-#Main Program runs everything
+    
+#INTERACTIVE MENU
+
+def show_menu():
+    print("\n" + "=" * 50)
+    print("BookWise Menu:")
+    print("=" * 50)
+    print("\nPlease choose an option from the menu:\n")
+    print(" 1. Search Books by Title")
+    print(" 2. Search Books by Author")
+    print(" 3. Browse Books by Genre")
+    print(" 4. Find Books by page count")
+    print(" 5. Filter by Publication Year")
+    print(" 6. Filter by Minimum Rating")
+    print(" 7. Filter by Price Range")
+    print(" 8. Advanced Multi-Criteria Search")
+    print(" 9. Find Similar Books")
+    print(" 10. Exit program")
+    print("\n" + "=" * 50)
+    return input("Enter your choice (1-10): ")
+
+    
+#MAIN PROGRAM
 
 def main():
     print("=" * 40)
